@@ -85,7 +85,7 @@ Submit content for injection. Returns immediately with a `job_id`.
 {
   "content": "string (min 50 chars)",
   "blend_level": 3,
-  "volume": 2,
+  "volume": 5,
   "injection_types": ["factual", "logical", "tonal", "fabrication", "scope"],
   "domain_hint": "marketing"
 }

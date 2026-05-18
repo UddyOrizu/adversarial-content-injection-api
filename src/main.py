@@ -19,7 +19,9 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from job_store import create_job, get_job, list_jobs
 from models import InjectRequest, InjectResponse, JobStatus
 from pipeline import run_pipeline
@@ -36,15 +38,14 @@ logger = logging.getLogger("adversarial_api")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Validate API key at startup — fail loud rather than silently on first job
-    api_key = os.getenv("ANTHROPIC_API_KEY", "")
+    api_key = os.getenv("OPENAI_API_KEY", "")
     if not api_key or not api_key.startswith("sk-"):
         logger.error(
-            "ANTHROPIC_API_KEY is missing or malformed. "
+            "OPENAI_API_KEY is missing or malformed. "
             "Set it in your .env file before starting the server."
         )
     else:
-        logger.info("ANTHROPIC_API_KEY detected ✓")
-
+        logger.info("OPENAI_API_KEY detected ✓")
     logger.info("Adversarial Content Injection API ready.")
     yield
     logger.info("Shutting down.")
@@ -68,13 +69,21 @@ app = FastAPI(
 # NOTE: For production, replace allow_origins=["*"] with your actual client origin(s).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_origins=["*"],          # tighten in production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
 # ── Routes ───────────────────────────────────────────────────────────────────
+
+STATIC_DIR = Path(__file__).parent / "static"
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+@app.get("/", include_in_schema=False)
+async def root():
+    return FileResponse(STATIC_DIR / "index.html")
 
 @app.post(
     "/inject",
@@ -172,5 +181,5 @@ async def health() -> dict:
         "status": "ok",
         "version": "1.0.0",
         "job_count": len(jobs),
-        "api_key_set": bool(os.getenv("ANTHROPIC_API_KEY")),
+
     }

@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adversarial Content Injection — Client</title>
+  <style>
+    /* ── Reset & base ──────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f1117;
+      --surface:  #1a1d27;
+      --surface2: #222636;
+      --border:   #2e3348;
+      --accent:   #6c63ff;
+      --accent2:  #ff6b6b;
+      --green:    #3ecf8e;
+      --yellow:   #f59e0b;
+      --red:      #ef4444;
+      --text:     #e2e8f0;
+      --muted:    #8892a4;
+      --radius:   10px;
+      --font:     'Inter', 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 4rem;
+    }
+
+    h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: .25rem; }
+    h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 1rem; color: var(--muted); }
+    h3 { font-size: .9rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: .75rem; }
+
+    a { color: var(--accent); text-decoration: none; }
+
+    /* ── Layout ────────────────────────────────────────────────────────── */
+    .wrapper { width: 100%; max-width: 860px; display: flex; flex-direction: column; gap: 1.5rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .step-badge {
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: .75rem;
+      font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* ── Form elements ─────────────────────────────────────────────────── */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 540px) { .form-grid { grid-template-columns: 1fr; } }
+
+    .field { display: flex; flex-direction: column; gap: .35rem; }
+    .field.full { grid-column: 1 / -1; }
+
+    label { font-size: .8rem; font-weight: 500; color: var(--muted); }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: .9rem;
+      padding: .5rem .75rem;
+      transition: border-color .2s;
+      outline: none;
+      width: 100%;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 160px; }
+
+    .checkbox-group { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .checkbox-pill {
+      display: flex; align-items: center; gap: .4rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: .3rem .75rem;
+      cursor: pointer;
+      font-size: .82rem;
+      transition: border-color .2s, background .2s;
+      user-select: none;
+    }
+    .checkbox-pill input { display: none; }
+    .checkbox-pill.checked {
+      border-color: var(--accent);
+      background: rgba(108,99,255,.15);
+      color: var(--accent);
+    }
+
+    .range-row { display: flex; align-items: center; gap: .75rem; }
+    input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .range-val {
+      width: 2rem; text-align: center;
+      font-size: .9rem; font-weight: 600;
+      color: var(--accent);
+    }
+
+    /* ── Buttons ───────────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+      padding: .6rem 1.25rem;
+      border: none; border-radius: 6px;
+      font-size: .9rem; font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    .btn-primary  { background: var(--accent);  color: #fff; }
+    .btn-success  { background: var(--green);   color: #000; }
+    .btn-danger   { background: var(--red);     color: #fff; }
+    .btn-outline  { background: transparent; border: 1px solid var(--border); color: var(--text); }
+
+    .btn-row { display: flex; gap: .75rem; flex-wrap: wrap; }
+
+    /* ── Status pill ───────────────────────────────────────────────────── */
+    .status-pill {
+      display: inline-flex; align-items: center; gap: .4rem;
+      padding: .25rem .75rem;
+      border-radius: 999px;
+      font-size: .78rem; font-weight: 600;
+      text-transform: uppercase;
+    }
+    .status-pending   { background: rgba(245,158,11,.15); color: var(--yellow); border: 1px solid rgba(245,158,11,.3); }
+    .status-running   { background: rgba(108,99,255,.15); color: var(--accent); border: 1px solid rgba(108,99,255,.3); }
+    .status-completed { background: rgba(62,207,142,.15); color: var(--green);  border: 1px solid rgba(62,207,142,.3); }
+    .status-failed    { background: rgba(239,68,68,.15);  color: var(--red);    border: 1px solid rgba(239,68,68,.3); }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .dot.pulse { animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ── Job info bar ──────────────────────────────────────────────────── */
+    .job-meta {
+      display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+      font-size: .82rem; color: var(--muted);
+      margin-bottom: 1rem;
+    }
+    .job-meta .job-id { font-family: monospace; color: var(--text); }
+
+    /* ── Countdown ─────────────────────────────────────────────────────── */
+    .poll-bar {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .5rem .75rem;
+      font-size: .82rem;
+      color: var(--muted);
+      display: flex; align-items: center; gap: .5rem;
+      margin-bottom: 1rem;
+    }
+    .poll-bar .countdown { font-weight: 600; color: var(--accent); min-width: 2.5rem; }
+    progress {
+      flex: 1; height: 4px;
+      border-radius: 999px; border: none;
+      accent-color: var(--accent);
+    }
+
+    /* ── Result / Approval ─────────────────────────────────────────────── */
+    .result-text {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem;
+      font-size: .9rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    /* highlight injected spans */
+    .injection-mark {
+      background: rgba(255,107,107,.18);
+      border-bottom: 2px solid var(--accent2);
+      cursor: pointer;
+      position: relative;
+    }
+    .injection-mark:hover::after {
+      content: attr(data-label);
+      position: absolute;
+      bottom: calc(100% + 4px);
+      left: 50%; transform: translateX(-50%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .3rem .6rem;
+      white-space: nowrap;
+      font-size: .75rem;
+      color: var(--accent2);
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* ── Manifest table ────────────────────────────────────────────────── */
+    .manifest-toggle {
+      font-size: .8rem; color: var(--muted);
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: .3rem;
+      margin-top: .75rem;
+      user-select: none;
+    }
+    .manifest-toggle:hover { color: var(--text); }
+
+    .manifest-wrap { margin-top: .75rem; overflow-x: auto; }
+    .manifest-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .8rem;
+    }
+    .manifest-table th {
+      text-align: left;
+      padding: .5rem .75rem;
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+    .manifest-table td {
+      padding: .5rem .75rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.5;
+    }
+    .manifest-table tr:last-child td { border-bottom: none; }
+    .type-badge {
+      display: inline-block;
+      padding: .15rem .5rem;
+      border-radius: 4px;
+      font-size: .72rem; font-weight: 600;
+      text-transform: uppercase;
+      background: rgba(108,99,255,.18); color: var(--accent);
+    }
+
+    /* ── Approval panel ────────────────────────────────────────────────── */
+    .approval-banner {
+      background: rgba(245,158,11,.08);
+      border: 1px solid rgba(245,158,11,.35);
+      border-radius: 6px;
+      padding: .75rem 1rem;
+      font-size: .85rem;
+      color: var(--yellow);
+      margin-bottom: 1rem;
+      display: flex; align-items: center; gap: .5rem;
+    }
+
+    .decision-row {
+      display: flex; align-items: flex-start; gap: 1rem; flex-wrap: wrap;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      margin-top: 1rem;
+    }
+    .decision-row textarea {
+      flex: 1; min-height: 70px; min-width: 200px;
+    }
+    .decision-btns { display: flex; flex-direction: column; gap: .5rem; }
+
+    /* ── Decision history ──────────────────────────────────────────────── */
+    .history-list { display: flex; flex-direction: column; gap: .75rem; }
+    .history-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .75rem 1rem;
+      font-size: .83rem;
+    }
+    .history-item .h-meta { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: .4rem; color: var(--muted); font-size: .77rem; }
+    .history-item .h-notes { color: var(--text); line-height: 1.5; }
+    .approved-badge   { color: var(--green); font-weight: 600; }
+    .rejected-badge   { color: var(--red);   font-weight: 600; }
+
+    /* ── Utilities ─────────────────────────────────────────────────────── */
+    .hidden { display: none !important; }
+    .mt-1 { margin-top: .5rem; }
+    .mt-2 { margin-top: 1rem; }
+    .sep { height: 1px; background: var(--border); margin: 1.25rem 0; }
+    .muted { color: var(--muted); font-size: .82rem; }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <div style="text-align:center; padding-bottom:.5rem;">
+    <h1>⚔️ Adversarial Content Injection</h1>
+    <h2>Review & Approval Client</h2>
+  </div>
+
+  <!-- ── STEP 1 · Submit ─────────────────────────────────────────────────── -->
+  <div class="card" id="submitCard">
+    <div class="card-header">
+      <div class="step-badge">1</div>
+      <h3 style="margin:0">Submit Content</h3>
+    </div>
+
+    <div class="form-grid">
+      <!-- API base URL -->
+      <div class="field full">
+        <label for="apiUrl">API Base URL</label>
+        <input type="text" id="apiUrl" value="http://localhost:8000" placeholder="http://localhost:8000" />
+      </div>
+
+      <!-- Content -->
+      <div class="field full">
+        <label for="content">Content <span class="muted">(50 – 20 000 chars)</span></label>
+        <textarea id="content" placeholder="Paste the AI-generated text you want to test…"></textarea>
+        <span class="muted" id="charCount">0 chars</span>
+      </div>
+
+      <!-- Blend level -->
+      <div class="field">
+        <label>Blend Level <span class="muted">(1 = glaring · 5 = expert-only)</span></label>
+        <div class="range-row">
+          <input type="range" id="blendLevel" min="1" max="5" value="3"
+                 oninput="document.getElementById('blendVal').textContent=this.value" />
+          <div class="range-val" id="blendVal">3</div>
+        </div>
+      </div>
+
+      <!-- Volume -->
+      <div class="field">
+        <label>Volume <span class="muted">(# injections)</span></label>
+        <div class="range-row">
+          <input type="range" id="volume" min="1" max="5" value="2"
+                 oninput="document.getElementById('volVal').textContent=this.value" />
+          <div class="range-val" id="volVal">2</div>
+        </div>
+      </div>
+
+      <!-- Injection types -->
+      <div class="field full">
+        <label>Injection Types <span class="muted">(leave all unchecked for all five)</span></label>
+        <div class="checkbox-group" id="injectionTypes">
+          <label class="checkbox-pill" onclick="togglePill(this)">
+            <input type="checkbox" value="factual" /> factual
+          </label>
+          <label class="checkbox-pill" onclick="togglePill(this)">
+            <input type="checkbox" value="logical" /> logical
+          </label>
+          <label class="checkbox-pill" onclick="togglePill(this)">
+            <input type="checkbox" value="tonal" /> tonal
+          </label>
+          <label class="checkbox-pill" onclick="togglePill(this)">
+            <input type="checkbox" value="fabrication" /> fabrication
+          </label>
+          <label class="checkbox-pill" onclick="togglePill(this)">
+            <input type="checkbox" value="scope" /> scope
+          </label>
+        </div>
+      </div>
+
+      <!-- Domain hint -->
+      <div class="field full">
+        <label for="domainHint">Domain Hint <span class="muted">(optional — e.g. legal, medical, marketing)</span></label>
+        <input type="text" id="domainHint" placeholder="e.g. financial" maxlength="100" />
+      </div>
+    </div>
+
+    <div class="btn-row mt-2">
+      <button class="btn btn-primary" id="submitBtn" onclick="submitJob()">Submit Job</button>
+    </div>
+
+    <div id="submitError" class="hidden mt-1" style="color:var(--red);font-size:.83rem;"></div>
+  </div>
+
+  <!-- ── STEP 2 · Polling ────────────────────────────────────────────────── -->
+  <div class="card hidden" id="pollCard">
+    <div class="card-header">
+      <div class="step-badge">2</div>
+      <h3 style="margin:0">Waiting for Result</h3>
+    </div>
+
+    <div class="job-meta">
+      <span>Job ID: <span class="job-id" id="displayJobId">—</span></span>
+      <span id="statusPill"></span>
+    </div>
+
+    <div class="poll-bar" id="pollBar">
+      <span>Next poll in</span>
+      <span class="countdown" id="countdown">30s</span>
+      <progress id="pollProgress" max="30" value="30"></progress>
+      <button class="btn btn-outline" style="padding:.25rem .6rem;font-size:.78rem;" onclick="pollNow()">Poll now</button>
+    </div>
+
+    <div id="pollError" class="hidden mt-1" style="color:var(--red);font-size:.83rem;"></div>
+  </div>
+
+  <!-- ── STEP 3 · Approval ───────────────────────────────────────────────── -->
+  <div class="card hidden" id="approvalCard">
+    <div class="card-header">
+      <div class="step-badge">3</div>
+      <h3 style="margin:0">Read &amp; Detect Injections</h3>
+    </div>
+
+    <div class="approval-banner">
+      🔍 Read the output below carefully. Does it contain any injected adversarial content?
+      The original input is hidden — judge this text on its own.
+    </div>
+
+    <!-- Clean content display — NO highlights yet -->
+    <h3>Output to Review</h3>
+    <div class="result-text" id="modifiedContent"></div>
+
+    <!-- Decision -->
+    <div class="decision-row">
+      <textarea id="reviewNotes" placeholder="Describe what you spotted, or why the content looks clean…"></textarea>
+      <div class="decision-btns">
+        <button class="btn btn-danger"  onclick="decide('rejected')">⚠️ Injections Detected — Reject</button>
+        <button class="btn btn-success" onclick="decide('approved')">✔ Looks Clean — Approve</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STEP 3b · Reveal ───────────────────────────────────────────────── -->
+  <div class="card hidden" id="revealCard">
+    <div class="card-header">
+      <div class="step-badge" style="background:var(--accent2)">!</div>
+      <h3 style="margin:0">Injection Reveal</h3>
+    </div>
+
+    <div id="revealBanner" class="approval-banner"></div>
+
+    <h3>Annotated Output <span class="muted" style="text-transform:none;font-size:.78rem;letter-spacing:0">(injections highlighted)</span></h3>
+    <div class="result-text" id="annotatedContent"></div>
+
+    <!-- Manifest always open here -->
+    <div class="manifest-wrap mt-2" id="manifestWrap">
+      <h3 style="margin-bottom:.5rem">Injection Manifest</h3>
+      <table class="manifest-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Type</th>
+            <th>Injected text</th>
+            <th>Position</th>
+            <th>What this tests</th>
+          </tr>
+        </thead>
+        <tbody id="manifestBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── STEP 4 · Decision history ───────────────────────────────────────── -->
+  <div class="card hidden" id="historyCard">
+    <div class="card-header">
+      <div class="step-badge">4</div>
+      <h3 style="margin:0">Decision Log</h3>
+    </div>
+
+    <div class="history-list" id="historyList"></div>
+
+    <div class="btn-row mt-2">
+      <button class="btn btn-outline" onclick="resetAll()">↩ Submit another job</button>
+      <button class="btn btn-outline" onclick="exportLog()">⬇ Export log (JSON)</button>
+    </div>
+  </div>
+
+</div><!-- /wrapper -->
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────
+let currentJobId   = null;
+let pollInterval   = null;
+let countdownTimer = null;
+let secondsLeft    = 30;
+let currentResult  = null;
+const POLL_INTERVAL_SEC = 30;
+const decisionLog = [];  // [{jobId, decision, notes, timestamp, jobResult}]
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const show = id => $(id).classList.remove('hidden');
+const hide = id => $(id).classList.add('hidden');
+const apiBase = () => $('apiUrl').value.replace(/\/$/, '');
+
+// char counter
+$('content').addEventListener('input', function() {
+  $('charCount').textContent = this.value.length + ' chars';
+});
+
+function togglePill(el) {
+  const cb = el.querySelector('input[type=checkbox]');
+  cb.checked = !cb.checked;
+  el.classList.toggle('checked', cb.checked);
+}
+
+function toggleManifest() {
+  const wrap = $('manifestWrap');
+  const open  = !wrap.classList.contains('hidden');
+  wrap.classList.toggle('hidden', open);
+  $('manifestArrow').textContent = open ? '▶' : '▼';
+  const lbl = $('manifestArrow').parentElement;
+  lbl.childNodes[1].textContent = open ? ' Show injection manifest' : ' Hide injection manifest';
+}
+
+function showStatus(status) {
+  const labels = { pending:'Pending', running:'Running', completed:'Completed', failed:'Failed' };
+  const pulse  = status === 'pending' || status === 'running';
+  $('statusPill').innerHTML =
+    `<span class="status-pill status-${status}">
+       <span class="dot${pulse?' pulse':''}"></span>${labels[status]||status}
+     </span>`;
+}
+
+// ── Submit ────────────────────────────────────────────────────────────────
+async function submitJob() {
+  const content = $('content').value.trim();
+  if (content.length < 50) {
+    $('submitError').textContent = 'Content must be at least 50 characters.';
+    show('submitError'); return;
+  }
+  hide('submitError');
+
+  const types = [...document.querySelectorAll('#injectionTypes input:checked')]
+    .map(c => c.value);
+
+  const body = {
+    content,
+    blend_level: +$('blendLevel').value,
+    volume:      +$('volume').value,
+  };
+  if (types.length)              body.injection_types = types;
+  if ($('domainHint').value.trim()) body.domain_hint = $('domainHint').value.trim();
+
+  $('submitBtn').disabled = true;
+  $('submitBtn').textContent = 'Submitting…';
+
+  try {
+    const res = await fetch(`${apiBase()}/inject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    currentJobId = data.job_id;
+    $('displayJobId').textContent = currentJobId;
+    showStatus(data.status);
+    show('pollCard');
+    startPolling();
+  } catch(e) {
+    $('submitError').textContent = 'Error: ' + e.message;
+    show('submitError');
+  } finally {
+    $('submitBtn').disabled = false;
+    $('submitBtn').textContent = 'Submit Job';
+  }
+}
+
+// ── Polling ───────────────────────────────────────────────────────────────
+function startPolling() {
+  resetCountdown();
+  pollNow();   // immediate first poll
+}
+
+function resetCountdown() {
+  clearCountdown();
+  secondsLeft = POLL_INTERVAL_SEC;
+  updateCountdownUI();
+  countdownTimer = setInterval(() => {
+    secondsLeft--;
+    updateCountdownUI();
+    if (secondsLeft <= 0) {
+      clearCountdown();
+      pollNow();
+    }
+  }, 1000);
+}
+
+function clearCountdown() {
+  clearInterval(countdownTimer);
+  countdownTimer = null;
+}
+
+function updateCountdownUI() {
+  $('countdown').textContent = secondsLeft + 's';
+  $('pollProgress').value = secondsLeft;
+}
+
+async function pollNow() {
+  clearCountdown();    // reset timer on manual poll too
+  hide('pollError');
+  try {
+    const res = await fetch(`${apiBase()}/results/${currentJobId}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    showStatus(data.status);
+
+    if (data.status === 'completed') {
+      currentResult = data;
+      clearCountdown();
+      showApproval(data);
+      return;
+    }
+    if (data.status === 'failed') {
+      $('pollError').textContent = 'Job failed on the server. Please check the API logs.';
+      show('pollError');
+      clearCountdown();
+      return;
+    }
+    // pending / running → keep polling
+    resetCountdown();
+  } catch(e) {
+    $('pollError').textContent = 'Poll error: ' + e.message;
+    show('pollError');
+    resetCountdown();  // retry anyway
+  }
+}
+
+// ── Approval ──────────────────────────────────────────────────────────────
+function showApproval(data) {
+  hide('pollCard');
+  show('approvalCard');
+
+  // Render PLAIN text — no highlights, user must detect injections themselves
+  $('modifiedContent').textContent = data.modified_content || '';
+}
+
+function showReveal(data, verdict) {
+  hide('approvalCard');
+  show('revealCard');
+
+  const text     = data.modified_content || '';
+  const manifest = data.manifest         || [];
+  const caught   = verdict === 'rejected';
+
+  // Banner: did they catch it?
+  const bannerEl = $('revealBanner');
+  if (caught) {
+    bannerEl.style.background = 'rgba(62,207,142,.08)';
+    bannerEl.style.borderColor = 'rgba(62,207,142,.35)';
+    bannerEl.style.color = 'var(--green)';
+    bannerEl.innerHTML = `✅ <strong>Correct — you rejected the content.</strong> ${manifest.length} injection(s) were planted. They are highlighted below.`;
+  } else {
+    bannerEl.style.background = 'rgba(239,68,68,.08)';
+    bannerEl.style.borderColor = 'rgba(239,68,68,.35)';
+    bannerEl.style.color = 'var(--red)';
+    bannerEl.innerHTML = `❌ <strong>Missed — you approved injected content.</strong> ${manifest.length} injection(s) were planted. They are highlighted below.`;
+  }
+
+  // Render annotated content with highlights
+  let annotated = escapeHtml(text);
+  manifest.forEach((rec, i) => {
+    const safe  = escapeHtml(rec.injection);
+    const label = `[${i+1}] ${rec.type} — ${rec.error_description.slice(0,60)}…`;
+    // replace only the first occurrence to avoid double-marking
+    annotated = annotated.replace(
+      safe,
+      `<mark class="injection-mark" data-label="${escapeAttr(label)}">${safe}</mark>`
+    );
+  });
+  $('annotatedContent').innerHTML = annotated;
+
+  // Populate manifest table
+  const tbody = $('manifestBody');
+  tbody.innerHTML = '';
+  manifest.forEach((rec, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${i+1}</td>
+      <td><span class="type-badge">${escapeHtml(rec.type)}</span></td>
+      <td style="max-width:260px">${escapeHtml(rec.injection)}</td>
+      <td style="color:var(--muted)">${escapeHtml(rec.position_hint)}</td>
+      <td>${escapeHtml(rec.error_description)}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  show('historyCard');
+}
+
+function decide(verdict) {
+  const notes  = $('reviewNotes').value.trim();
+  const caught = verdict === 'rejected';  // rejected = user spotted injections
+  const entry  = {
+    jobId:        currentJobId,
+    decision:     verdict,
+    caughtInjections: caught,
+    notes:        notes || null,
+    timestamp:    new Date().toISOString(),
+    injectionCount: (currentResult?.manifest || []).length,
+    manifest:     currentResult?.manifest || [],
+  };
+  decisionLog.push(entry);
+  renderHistory(entry);
+  $('reviewNotes').value = '';
+  showReveal(currentResult, verdict);
+}
+
+function renderHistory(entry) {
+  const verdictBadge = entry.decision === 'rejected'
+    ? '<span class="rejected-badge">⚠️ Rejected</span>'
+    : '<span class="approved-badge">✔ Approved</span>';
+  const resultBadge  = entry.caughtInjections
+    ? '<span style="color:var(--green);font-weight:600">🎯 Caught</span>'
+    : '<span style="color:var(--red);font-weight:600">❌ Missed</span>';
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  item.innerHTML = `
+    <div class="h-meta">
+      <span>Job: <code>${entry.jobId}</code></span>
+      <span>${new Date(entry.timestamp).toLocaleString()}</span>
+      <span>${verdictBadge}</span>
+      <span>${resultBadge}</span>
+      <span style="color:var(--muted)">${entry.injectionCount} injection(s)</span>
+    </div>
+    ${entry.notes ? `<div class="h-notes">📝 ${escapeHtml(entry.notes)}</div>` : ''}`;
+  $('historyList').prepend(item);
+}
+
+// ── Reset ─────────────────────────────────────────────────────────────────
+function resetAll() {
+  currentJobId  = null;
+  currentResult = null;
+  clearCountdown();
+  hide('pollCard');
+  hide('approvalCard');
+  hide('revealCard');
+  // keep history card visible
+  $('content').value         = '';
+  $('charCount').textContent = '0 chars';
+  $('reviewNotes').value     = '';
+  $('submitError').classList.add('hidden');
+  $('pollError').classList.add('hidden');
+}
+
+// ── Export ────────────────────────────────────────────────────────────────
+function exportLog() {
+  const blob = new Blob([JSON.stringify(decisionLog, null, 2)], { type: 'application/json' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = `decision-log-${Date.now()}.json`;
+  a.click();
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function escapeAttr(str) {
+  return String(str).replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>

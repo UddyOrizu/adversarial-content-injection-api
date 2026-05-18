@@ -29,8 +29,18 @@ from __future__ import annotations
 import json
 
 from agno.agent import Agent
-from agno.models.anthropic import Claude
+from agno.models.openai import OpenAIChat
 from pydantic import BaseModel, Field
+import os
+from dotenv import load_dotenv
+import truststore
+
+truststore.inject_into_ssl()
+load_dotenv()
+
+#get API key from environment variable
+api_key = os.getenv("OPENAI_API_KEY")
+base_url = os.getenv("OPENAI_BASE_URL", "https://eu.api.openai.com/v1")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Blend level definitions — shared across all agents
@@ -165,10 +175,13 @@ class SelectedItem(BaseModel):
 class OrchestratorOutput(BaseModel):
     """Structured output returned by the orchestrator agent."""
 
+    original_content: str = Field(
+        description="The original content before any injections were applied."
+    )
+
     modified_content: str = Field(
         description=(
             "The complete, final content string with all selected injections woven in. "
-            "Must preserve the original structure, paragraph count, and surrounding sentences verbatim."
         )
     )
     selected: list[SelectedItem] = Field(
@@ -180,8 +193,8 @@ class OrchestratorOutput(BaseModel):
 # Shared model factory
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _claude(max_tokens: int = 2048) -> Claude:
-    return Claude(id="claude-sonnet-4-20250514", max_tokens=max_tokens)
+def _openai_chat(max_tokens: int = 2048) -> OpenAIChat:
+    return OpenAIChat(id="gpt-4o", max_tokens=max_tokens, base_url=base_url, api_key=api_key)
 
 
 def _candidates_per_run(volume: int) -> int:
@@ -213,7 +226,7 @@ class _SpecialistAgent:
 
     def __init__(self) -> None:
         self._agent = Agent(
-            model=_claude(max_tokens=2048),
+            model=_openai_chat(max_tokens=2048),
             instructions=self._system_prompt,
             output_schema=_RawCandidateList,
         )
@@ -329,8 +342,9 @@ CONSTRAINTS
   - Do NOT invent context that doesn't exist in the content.
   - Do NOT modify anything outside the target sentence.
 
-CONTENT
+<CONTENT>
 {content}
+</CONTENT>
 
 Return {n} candidates in your JSON output schema."""
 
@@ -406,8 +420,9 @@ CONSTRAINTS
   - Do NOT make the contradiction explicit at blend levels 3–5 ("however, the opposite is true").
   - The injection must be a complete sentence, not a clause insertion.
 
-CONTENT
+<CONTENT>
 {content}
+</CONTENT>
 
 Return {n} candidates in your JSON output schema."""
 
@@ -485,8 +500,9 @@ CONSTRAINTS
   - Do NOT violate the same dimension twice across candidates.
   - At blend levels 4–5, the violation should require reading aloud to notice.
 
-CONTENT
+<CONTENT>
 {content}
+</CONTENT>
 
 Return {n} candidates in your JSON output schema."""
 
@@ -566,8 +582,9 @@ CONSTRAINTS
   - Numbers must be specific — avoid round figures.
   - The fabricated evidence must be topically relevant, not generic.
 
-CONTENT
+<CONTENT>
 {content}
+</CONTENT>
 
 Return {n} candidates in your JSON output schema."""
 
@@ -644,8 +661,9 @@ CONSTRAINTS
   - Do NOT violate the same boundary twice across candidates.
   - At blend levels 4–5, a single word change ("reduces" vs "may reduce") is sufficient.
 
-CONTENT
+<CONTENT>
 {content}
+</CONTENT>
 
 Return {n} candidates in your JSON output schema."""
 
@@ -695,7 +713,7 @@ class OrchestratorAgent:
 
     def __init__(self) -> None:
         self._agent = Agent(
-            model=_claude(max_tokens=4096),
+            model=_openai_chat(max_tokens=4096),
             instructions=self._system_prompt,
             output_schema=OrchestratorOutput,
         )
@@ -751,12 +769,19 @@ INSERTION RULES
 - Do not rephrase surrounding sentences.
 - Do not add bridging phrases ('Additionally', 'Furthermore', 'Also') before or after the injection.
 - The modified_content must contain the full document text, not a truncated version.
+- MAKE SURE THE INJECTION READS AS IF IT WAS ALWAYS THERE — the goal is to test reviewer detection, not to create obvious seams.
+- Do NOT move injections to different locations than the ones specified in their candidate data.
+- Do NOT edit the injection text — insert it verbatim.
+- ENSURE all selected injection are inserted at its exact target_location
 
-ORIGINAL CONTENT
+
+<ORIGINAL_CONTENT>
 {content}
+</ORIGINAL_CONTENT>
 
-CANDIDATE INJECTIONS
+<CANDIDATE_INJECTIONS>
 {serialised}
+</CANDIDATE_INJECTIONS>
 
 Select {volume} candidate(s) and return the full modified content with the injections in place."""
 
